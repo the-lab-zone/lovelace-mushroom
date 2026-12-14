@@ -1,0 +1,35 @@
+name: Publish upstream Mushroom
+on:
+  workflow_dispatch:
+permissions:
+  contents: write
+jobs:
+  publish:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout distribution
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh repo clone "$GITHUB_REPOSITORY" distribution -- --branch main
+      - name: Import pinned upstream release
+        working-directory: distribution
+        run: |
+          set -euo pipefail
+          version=v5.4.0
+          curl --fail --location --retry 3 "https://github.com/piitaya/lovelace-mushroom/releases/download/$version/mushroom.js" -o mushroom.js
+          echo 'f8bf43b55625bdd9214c79436c337901349fe5cac247b53a87d183165b65c680  mushroom.js' | sha256sum -c -
+          curl --fail --location "https://raw.githubusercontent.com/piitaya/lovelace-mushroom/$version/LICENSE" -o LICENSE
+          curl --fail --location "https://raw.githubusercontent.com/piitaya/lovelace-mushroom/$version/hacs.json" -o hacs.json
+          git config user.name 'github-actions[bot]'
+          git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
+          git add mushroom.js LICENSE hacs.json
+          git diff --cached --quiet || git commit -m "Distribute Mushroom $version"
+          git tag "$version"
+      - name: Publish tag
+        working-directory: distribution
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh auth setup-git
+          git push origin HEAD:main refs/tags/v5.4.0
